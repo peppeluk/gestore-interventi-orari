@@ -18,7 +18,6 @@ const refs = {};
 document.addEventListener("DOMContentLoaded", () => {
   bindRefs();
   bindEvents();
-  filterDeletedRecords();
   ensureSeedDataShape();
   renderClientsDatalist();
   prepareNewForm();
@@ -638,7 +637,7 @@ function deleteClient(clientId) {
 function ensureClient(name) {
   const normalized = normalizeClientName(name);
   const existing = state.clients.find(
-    c => c.name.toLocaleLowerCase() === normalized.toLocaleLowerCase()
+    c => !c.deleted && c.name.toLocaleLowerCase() === normalized.toLocaleLowerCase()
   );
   if (existing) return existing;
 
@@ -809,11 +808,6 @@ function loadState() {
     console.warn("Stato non leggibile, reset dati:", error);
     return { schemaVersion: SCHEMA_VERSION, clients: [], interventions: [] };
   }
-}
-
-function filterDeletedRecords() {
-  state.clients = state.clients.filter(c => !c.deleted);
-  state.interventions = state.interventions.filter(i => !i.deleted);
 }
 
 function ensureSeedDataShape() {

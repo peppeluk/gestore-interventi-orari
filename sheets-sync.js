@@ -132,6 +132,10 @@ function mergeRecord(local, remote) {
   if (rt > lt) {
     return { ...remote };
   }
+  // Tombstone wins on ties: once deleted, deletion is sticky.
+  if (rt === lt && remote.deleted && !local.deleted) {
+    return { ...remote };
+  }
   return { ...local };
 }
 
@@ -155,8 +159,8 @@ function mergeStates(localState, remoteState) {
 
   return {
     schemaVersion: localState.schemaVersion,
-    clients: Array.from(mergedClients.values()).filter(c => !c.deleted),
-    interventions: Array.from(mergedInterventions.values()).filter(i => !i.deleted)
+    clients: Array.from(mergedClients.values()),
+    interventions: Array.from(mergedInterventions.values())
   };
 }
 
@@ -173,6 +177,32 @@ async function pullFromSheets() {
   } catch {
     return null;
   }
+}
+
+function buildSheetsPayload() {
+  return {
+    clients: state.clients.map(c => ({
+      id: c.id,
+      name: c.name,
+      hourlyRate: c.hourlyRate,
+      deleted: !!c.deleted,
+      updatedAt: c.updatedAt || new Date().toISOString()
+    })),
+    interventions: state.interventions.map(i => ({
+      id: i.id,
+      clientId: i.clientId,
+      date: i.date,
+      start: i.start,
+      end: i.end,
+      minutes: i.minutes,
+      description: i.description,
+      status: i.status,
+      paidAt: i.paidAt,
+      createdAt: i.createdAt,
+      deleted: !!i.deleted,
+      updatedAt: i.updatedAt || new Date().toISOString()
+    }))
+  };
 }
 
 async function pushToSheets(stateToSend) {
@@ -259,28 +289,8 @@ async function syncFromSheets() {
     // Save to localStorage
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-    // Push merged result back to sheets (filter deleted records)
-    await pushToSheets({
-      clients: state.clients.filter(c => !c.deleted).map(c => ({
-        id: c.id,
-        name: c.name,
-        hourlyRate: c.hourlyRate,
-        updatedAt: c.updatedAt || new Date().toISOString()
-      })),
-      interventions: state.interventions.filter(i => !i.deleted).map(i => ({
-        id: i.id,
-        clientId: i.clientId,
-        date: i.date,
-        start: i.start,
-        end: i.end,
-        minutes: i.minutes,
-        description: i.description,
-        status: i.status,
-        paidAt: i.paidAt,
-        createdAt: i.createdAt,
-        updatedAt: i.updatedAt || new Date().toISOString()
-      }))
-    });
+    // Push merged result back to sheets (tombstones included)
+    await pushToSheets(buildSheetsPayload());
 
     updateSyncStatus("ok");
     lastSyncTime = new Date();
@@ -306,27 +316,7 @@ function triggerSheetsPush() {
   if (!isSheetsConfigured()) return;
   if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
   pushDebounceTimer = setTimeout(() => {
-    pushToSheets({
-      clients: state.clients.filter(c => !c.deleted).map(c => ({
-        id: c.id,
-        name: c.name,
-        hourlyRate: c.hourlyRate,
-        updatedAt: c.updatedAt || new Date().toISOString()
-      })),
-      interventions: state.interventions.filter(i => !i.deleted).map(i => ({
-        id: i.id,
-        clientId: i.clientId,
-        date: i.date,
-        start: i.start,
-        end: i.end,
-        minutes: i.minutes,
-        description: i.description,
-        status: i.status,
-        paidAt: i.paidAt,
-        createdAt: i.createdAt,
-        updatedAt: i.updatedAt || new Date().toISOString()
-      }))
-    });
+    pushToSheets(buildSheetsPayload());
   }, 500);
 }
 

@@ -70,12 +70,13 @@ function doGet(e) {
     const clients = [];
     const interventions = [];
     for (const rec of records) {
-      if (rec.deleted === "true") continue;
+      const isDeleted = rec.deleted === "true" || rec.deleted === true;
       if (rec.type === "client") {
         clients.push({
           id: rec.id,
           name: rec.name,
           hourlyRate: rec.hourlyRate,
+          deleted: isDeleted,
           updatedAt: rec.updatedAt
         });
       } else if (rec.type === "intervention") {
@@ -90,6 +91,7 @@ function doGet(e) {
           status: rec.status,
           paidAt: rec.paidAt,
           createdAt: rec.createdAt,
+          deleted: isDeleted,
           updatedAt: rec.updatedAt
         });
       }
@@ -153,7 +155,7 @@ function doPost(e) {
           existing.createdAt = item.createdAt || existing.createdAt;
           existing.updatedAt = incomingTime || now;
           existing.type = item.type || existing.type;
-          existing.deleted = item.deleted || "false";
+          existing.deleted = (item.deleted === true || item.deleted === "true") ? "true" : "false";
         }
       } else {
         // New record
@@ -163,7 +165,7 @@ function doPost(e) {
           hourlyRate: item.hourlyRate != null ? item.hourlyRate : 0,
           minutes: item.minutes != null ? item.minutes : 0,
           updatedAt: item.updatedAt || now,
-          deleted: item.deleted || "false"
+          deleted: (item.deleted === true || item.deleted === "true") ? "true" : "false"
         });
       }
     }

@@ -1,4 +1,4 @@
-const SW_VERSION = "v10";
+const SW_VERSION = "v11";
 const CACHE_NAME = "ore-interventi-cache-" + SW_VERSION;
 const CORE_ASSETS = [
   "./",
